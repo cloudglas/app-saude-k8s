@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestão de Pacientes</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f4f6f9; }
+        .container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); max-width: 800px; margin: auto; }
+        input, select { width: 100%; padding: 10px; margin: 10px 0; box-sizing: border-box; }
+        button { padding: 8px 12px; cursor: pointer; border: none; border-radius: 4px; color: white; margin-right: 5px; }
+        .btn-add { background: #007bff; width: 100%; padding: 12px; font-weight: bold; }
+        .btn-cons { background: #17a2b8; }
+        .btn-med { background: #28a745; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Cadastro de Paciente</h2>
+    <form id="formPaciente">
+        <input type="text" id="nome" placeholder="Nome Completo" required>
+        <input type="number" id="idade" placeholder="Idade" required>
+        <select id="genero">
+            <option value="Masculino">Masculino</option>
+            <option value="Feminino">Feminino</option>
+            <option value="Outro">Outro</option>
+        </select>
+        <input type="text" id="condicao" placeholder="Condição de Saúde (Ex: Hipertensão, Diabetes)">
+        <input type="text" id="telefone" placeholder="Telefone (00) 00000-0000">
+        <select id="status">
+            <option value="Estável">Estável</option>
+            <option value="Em Acompanhamento">Em Acompanhamento</option>
+            <option value="Urgente">Urgente</option>
+        </select>
+        <button type="submit" class="btn-add">Salvar Paciente</button>
+    </form>
+
+    <h3>Pacientes Cadastrados</h3>
+    <table id="tabelaPacientes">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Idade/Gênero</th>
+                <th>Condição</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Preenchido via JavaScript -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+    // Função de Síntese de Voz para Acessibilidade
+    function falar(texto) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(texto);
+            msg.lang = 'pt-BR';
+            msg.rate = 1.0;
+            window.speechSynthesis.speak(msg);
+        }
+    }
+
+    async function carregar() {
+        try {
+            const res = await fetch('/api/pacientes');
+            const data = await res.json();
+            const tbody = document.querySelector('#tabelaPacientes tbody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center;">Nenhum paciente cadastrado no banco.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(p => `
+                <tr>
+                    <td>${p.nome}</td>
+                    <td>${p.idade} / ${p.genero}</td>
+                    <td>${p.condicao || 'Não informada'}</td>
+                    <td>${p.status}</td>
+                    <td>
+                        <button class="btn-cons" onclick="chamar(${p.id})">Consulta</button>
+                        <button class="btn-med" onclick="medicacao(${p.id})">Medicação</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            console.error('Erro ao carregar pacientes:', err);
+        }
+    }
+
+    document.getElementById('formPaciente').onsubmit = async (e) => {
+        e.preventDefault();
+        const payload = { 
+            nome: document.getElementById('nome').value, 
+            idade: document.getElementById('idade').value,
+            genero: document.getElementById('genero').value, 
+            condicao: document.getElementById('condicao').value,
+            telefone: document.getElementById('telefone').value, 
+            status: document.getElementById('status').value 
+        };
+
+        const res = await fetch('/api/pacientes', { 
+            method: 'POST', 
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            document.getElementById('formPaciente').reset();
+            carregar();
+        } else {
+            alert('Erro ao salvar paciente.');
+        }
+    };
+
+    async function chamar(id) {
+        const res = await fetch('/api/atendimento/chamar', { 
+            method: 'POST', 
+            headers: {'Content-Type': 'application/json'}, 
+            body: JSON.stringify({ pacienteId: id }) 
+        });
+        if (res.ok) {
+            const data = await res.json();
+            alert(`Paciente chamado!\nSenha: ${data.senha}\nDirecionamento: CONSULTÓRIO MÉDICO`);
+            falar("Paciente chamado para consulta. Dirija-se ao consultório médico.");
+        } else {
+            alert('Erro ao chamar para consulta.');
+        }
+    }
+
+    async function medicacao(id) {
+        const res = await fetch('/api/atendimento/chamar-medicacao', { 
+            method: 'POST', 
+            headers: {'Content-Type': 'application/json'}, 
+            body: JSON.stringify({ pacienteId: id }) 
+        });
+        if (res.ok) {
+            const data = await res.json();
+            alert(`Paciente chamado!\nSenha: ${data.senha}\nDirecionamento: SALA DE MEDICAÇÃO`);
+            falar("Paciente chamado para medicação. Dirija-se à sala de medicação.");
+        } else {
+            alert('Erro ao chamar para medicação.');
+        }
+    }
+
+    // Carregar lista ao iniciar a página
+    carregar();
+</script>
+</body>
+</html>

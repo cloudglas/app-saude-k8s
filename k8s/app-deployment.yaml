@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gestao-saude-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gestao-saude-app
+  template:
+    metadata:
+      labels:
+        app: gestao-saude-app
+    spec:
+      containers:
+      - name: app
+        image: gestao-saude-app:latest # Se estiver usando Kind local, lembre de carregar a imagem com: kind load docker-image gestao-saude-app:latest --name meu-cluster-nexxus
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3000
+        env:
+        - name: PORT
+          value: "3000"
+        - name: DATABASE_URL
+          value: "postgres://postgres:password@gestao-saude-db-svc:5432/gestao_saude"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gestao-saude-app-svc
+spec:
+  type: NodePort
+  selector:
+    app: gestao-saude-app
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30080
